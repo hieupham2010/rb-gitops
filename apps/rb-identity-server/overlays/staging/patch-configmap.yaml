@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rb-identity-server-config
+data:
+  ASPNETCORE_ENVIRONMENT: "Staging"
+  IdentityServer__IssuerUri: "https://id-staging.example.com"

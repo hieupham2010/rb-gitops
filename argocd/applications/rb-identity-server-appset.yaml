@@ -1,0 +1,59 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: rb-identity-server
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - env: dev
+            namespace: identity-dev
+          - env: staging
+            namespace: identity-staging
+          - env: prod
+            namespace: identity-prod
+  template:
+    metadata:
+      name: "rb-identity-server-{{.env}}"
+      namespace: argocd
+      labels:
+        app.kubernetes.io/name: rb-identity-server
+        environment: "{{.env}}"
+      annotations:
+        # Configure your ArgoCD Notifications trigger/service (e.g. slack:ops-alerts or github-commit-status)
+        notifications.argoproj.io/subscribe.on-sync-failed.slack: ops-alerts
+        notifications.argoproj.io/subscribe.on-health-degraded.slack: ops-alerts
+        notifications.argoproj.io/subscribe.on-deployed.slack: deployments
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: rb-identity
+      source:
+        repoURL: https://github.com/hieupham2010/rb-gitops.git
+        targetRevision: main
+        path: "apps/rb-identity-server/overlays/{{.env}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{.namespace}}"
+      # Full OpenGitOps continuous reconciliation across all environments.
+      # Production human approval is enforced via GitHub branch protection + CODEOWNERS PR review.
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false
+        syncOptions:
+          - CreateNamespace=true
+          - ApplyOutOfSyncOnly=true
+          - RespectIgnoreDifferences=true
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+      revisionHistoryLimit: 10

@@ -1,0 +1,4 @@
+# Require human review on production overlays, ArgoCD control plane, and CI governance
+/apps/rb-identity-server/overlays/prod/ @hieupham2010
+/argocd/ @hieupham2010
+/.github/ @hieupham2010

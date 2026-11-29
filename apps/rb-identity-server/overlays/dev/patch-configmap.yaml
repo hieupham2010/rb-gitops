@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rb-identity-server-config
+data:
+  ASPNETCORE_ENVIRONMENT: "Development"
+  IdentityServer__IssuerUri: "https://id-dev.example.com"

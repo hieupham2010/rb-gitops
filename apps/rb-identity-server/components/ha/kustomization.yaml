@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# Opt-in High-Availability component for overlays once shared key storage
+# (ReadWriteMany PVC StorageClass OR database-backed Duende/DataProtection key store)
+# is configured. Enable via `components: [../../components/ha]` in an overlay.
+
+resources:
+  - pdb.yaml
+  - hpa.yaml
+
+patches:
+  - target:
+      kind: Deployment
+      name: rb-identity-server
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+      - op: replace
+        path: /spec/strategy
+        value:
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 1
+            maxUnavailable: 0

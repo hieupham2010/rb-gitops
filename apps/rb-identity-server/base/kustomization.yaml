@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/name: rb-identity-server
+      app.kubernetes.io/part-of: rb-identity-platform
+      app.kubernetes.io/managed-by: argocd
+
+resources:
+  - serviceaccount.yaml
+  - configmap.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+
+images:
+  - name: ghcr.io/hieupham2010/rb-identity-server
+    newName: ghcr.io/hieupham2010/rb-identity-server

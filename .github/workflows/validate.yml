@@ -1,0 +1,85 @@
+name: Validate GitOps Manifests
+
+# Lives inside the dedicated external GitOps repo (e.g. hieupham2010/rb-gitops).
+# Acts as the required status check protecting `main` for all dev/staging/prod PRs.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: gitops-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  validate-kustomize-and-policy:
+    name: Render, Schema-Check & Enforce Digest Pinning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout GitOps repository
+        uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          KUBECONFORM_VERSION="v0.6.7"
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      - name: Enforce immutable @sha256 digest pinning across all overlays
+        run: |
+          for env in dev staging prod; do
+            KUST_FILE="apps/rb-identity-server/overlays/${env}/kustomization.yaml"
+            echo "Checking digest policy in ${KUST_FILE}..."
+            TAG="$(yq -r '.images[0].newTag // ""' "$KUST_FILE")"
+            DIGEST="$(yq -r '.images[0].digest // ""' "$KUST_FILE")"
+
+            if [ "$TAG" = "latest" ] || [ "$TAG" = "main" ]; then
+              echo "::error file=${KUST_FILE}::Mutable image tag '${TAG}' is forbidden in GitOps overlays."
+              exit 1
+            fi
+
+            if [[ ! "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              echo "::error file=${KUST_FILE}::Image must be pinned to an immutable sha256 digest (got '${DIGEST}')."
+              exit 1
+            fi
+          done
+
+      - name: Render Kustomize overlays & validate Kubernetes schemas
+        run: |
+          for env in dev staging prod; do
+            echo "Validating overlay: ${env}"
+            kubectl kustomize "apps/rb-identity-server/overlays/${env}" \
+              | kubeconform -strict -ignore-missing-schemas -summary
+          done
+
+      - name: Validate ArgoCD manifests YAML syntax
+        run: |
+          for f in argocd/projects/*.yaml argocd/applications/*.yaml; do
+            echo "Checking YAML syntax: ${f}"
+            yq eval '.' "$f" > /dev/null
+          done
+
+      - name: Scan Kubernetes manifests with Trivy (IaC)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: apps/
+          format: sarif
+          output: trivy-k8s.sarif
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: Upload Trivy SARIF report
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-k8s.sarif
+          category: trivy-gitops-manifests

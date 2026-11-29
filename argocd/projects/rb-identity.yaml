@@ -1,0 +1,52 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: rb-identity
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: RbIdentityServer GitOps project (dev, staging, prod)
+  sourceRepos:
+    - https://github.com/hieupham2010/rb-gitops.git
+  destinations:
+    - namespace: identity-dev
+      server: https://kubernetes.default.svc
+    - namespace: identity-staging
+      server: https://kubernetes.default.svc
+    - namespace: identity-prod
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ServiceAccount
+    - group: apps
+      kind: Deployment
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: external-secrets.io
+      kind: ExternalSecret
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: policy
+      kind: PodDisruptionBudget
+  # Optional: Uncomment to enforce production freeze windows while still permitting emergency manual syncs
+  # syncWindows:
+  #   - kind: deny
+  #     schedule: "0 22 * * 5"   # Friday 22:00 UTC
+  #     duration: 56h            # Through Monday 06:00 UTC
+  #     applications:
+  #       - rb-identity-server-prod
+  #     manualSync: true
